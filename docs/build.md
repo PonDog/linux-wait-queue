@@ -54,14 +54,14 @@ Before installing, check that the build succeeded, the release is `5.15.135-pond
 
 ## Install and reboot
 
-Keep the working Ubuntu entry available in GRUB. Installing again under the same release name replaces that release's modules. Skip this section if you already booted the lab kernel.
+Keep the working Ubuntu entry available in GRUB. Installing again under the same release name replaces that release's modules. Skip this section if you already booted the patched kernel.
 
 ```bash
 sudo make modules_install && sudo make install && sudo update-grub
 ls -lh /boot/{vmlinuz,initrd.img}-5.15.135-pondog
 ```
 
-Confirm that both the kernel image and initramfs are present and GRUB lists the stock and lab kernels before rebooting. Reboot the VM and select the lab entry from the VM console. If needed, select the previous Ubuntu kernel under Advanced options.
+Confirm that both the kernel image and initramfs are present and GRUB lists the stock and patched kernels before rebooting. Reboot the VM and select the patched entry from the VM console. If needed, select the previous Ubuntu kernel under Advanced options.
 
 ## Verify the boot
 
@@ -72,4 +72,4 @@ $ uname -rm
 5.15.135-pondog aarch64
 ```
 
-If the output matches and you booted the kernel built above, [run the tests](testing.md). The demo checks the release and architecture, but those strings alone cannot verify the syscall table.
+If the output matches and you booted the kernel built above, [run the tests](testing.md). Each queue test checks the release and architecture, but those strings alone cannot verify the syscall table.

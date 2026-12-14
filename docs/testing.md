@@ -1,60 +1,71 @@
-# Testing
+# Experiments
 
-[Overview](../README.md) · [Build guide](build.md)
+[Overview](../README.md) · [Build guide](build.md) · [Integration suite](../tests/verify.c)
 
-Run the commands from the repository root. The [thread ID example](../examples/thread_ids.c) works on stock Linux. The queue tests require the patched ARM64 VM.
+Run each command separately from the repository root. All processes share the same three queues. Concurrent runs can change the counters and wake each other's threads.
 
 ## Thread IDs
 
-```sh
-make ids
-```
+`make ids` works on a stock Linux kernel. The [example](../examples/thread_ids.c) prints the process ID and thread ID for the main thread and one worker. Both rows should have the same TGID and different TIDs.
 
-Compare the main thread with the worker. Both report the same process ID and each has its own thread ID. This example uses `getpid()` and `gettid()`, so it needs no access to kernel pointers.
+All remaining commands require the [patched ARM64 kernel](build.md) in an isolated VM. They use GCC, GNU Make, Bash, awk and a mounted `/proc`. Run them as a regular user.
 
 ## Broadcasts
 
-The queues are shared across processes. Stop other queue tests first. The [test](../tests/broadcast.c) checks the active counts at each step and compares the final counters with their starting values. A 15-second alarm bounds each run.
+`make demo` runs the [four-thread example](../tests/broadcast.c). Follow the [timeline](broadcast.svg) from left to right. The horizontal positions indicate event order, not elapsed time.
+
+| Event | Threads still waiting |
+| --- | --- |
+| A and B join Q1, C joins Q2 | A, B, C |
+| First Q1 broadcast | C |
+| D joins Q1 | C, D |
+| Q2 broadcast | D |
+| Second Q1 broadcast | None |
+
+The demo checks for four waits, four returns and three broadcasts. Q1 advances twice, Q2 once and Q3 never advances. The scheduler determines which of A and B runs first.
+
+## Integration tests
 
 ```sh
-make -s demo
+make test
 ```
 
-| Check | Expected result |
-| --- | --- |
-| Broadcast to Q1 | The same event wakes A and B. C stays on Q2. |
-| Start D on Q1, then broadcast to Q2 | C returns. D stays on Q1. |
-| Broadcast to Q1 again | D returns. All three queues are empty. |
-| Counter changes | Four wait attempts, four returns and three broadcasts. Q1 advances twice, Q2 once and Q3 never advances. |
+The [verifier](../tests/verify.c) checks the ABI version and record size, then probes Q3 before running five phases.
 
-A broadcast makes waiting threads runnable. The scheduler determines which runs first. The [diagram](broadcast.svg) shows event order only.
+| Phase | What the verifier checks |
+| ---: | --- |
+| 0 | Invalid queue IDs fail without changing queue state. Both record calls reject null pointers. |
+| 1 | Waking one queue leaves the other two alone. Threads share a TGID and page directory but have distinct TIDs, task descriptors and kernel stacks. |
+| 2 | A single broadcast releases all four waiters on Q1. |
+| 3 | A waiter that arrives after a broadcast waits for the next one. |
+| 4 | Three child processes have separate page directories and can wait on queues that the parent wakes. |
 
-To repeat the test ten times and stop at the first failure, run this in Bash.
+Look for five `RESULT: PASS` lines and a final `FINAL: PASS`. A sampled state of `S` or `R` alone does not determine the result.
 
-```bash
-for run in {1..10}; do
-    make -s demo || break
-done
-```
+The Make targets [label addresses](../tests/label-addresses.awk) after the verifier compares them. Equal labels within one run mean equal addresses. Only compare tasks that were alive at the same time, since the kernel can reuse memory. Running the binary directly prints raw kernel addresses.
 
-## Recorded results
-
-Ubuntu 22.04 LTS on Apple Silicon under UTM/QEMU, 4 vCPUs, 6 GiB RAM, GCC 11.4.0 and Linux `5.15.135-pondog`.
-
-| Test | Result |
-| --- | --- |
-| Standalone broadcast test | 10/10 passed |
-| Course verifier | 10/10 passed, including invalid arguments, queue isolation, thread identity, broadcasts, late arrivals and cross-process waits |
-
-In a separate sample lasting about two seconds, the verifier reported **99.9% CPU** for a spinning thread and **0.0%** for a sleeping waiter. The readings are rounded. Entering and leaving the wait still takes CPU time.
-
-## Optional course verifier
-
-
-The repository excludes the verifier and its logs. If you have the [course verifier](https://hackmd.io/@AvrilChen/rJ7ev36Rzl), put it in the ignored `course/` directory. Run these commands only on this lab ABI. Keep the verifier output private because it contains kernel addresses.
+## Repeated runs
 
 ```sh
-gcc -std=gnu11 -Wall -Wextra -O2 -Ikernel course/wq_verify_student.c -o course/verify -pthread
-./course/verify 10
-WQ_CPU_APPENDIX=1 ./course/verify
+make stress
 ```
+
+This runs all five phases ten times. If the VM is slow, `WQ_TIMEOUT_SCALE=2 make stress` doubles the verifier's scaled timeouts. A failure returns a nonzero status through Make.
+
+## CPU use
+
+```sh
+make cpu
+```
+
+After the suite finishes, one thread spins while another waits on Q1. The verifier samples each thread's CPU ticks from `/proc` over the same interval. The last line from one run was
+
+```text
+~2.0s CPU: busy≈100.0%  wait-queue≈0.0%
+```
+
+The percentages describe one CPU and are rounded to one decimal place. A sleeping thread still uses CPU time to enter and leave the wait. The CPU sample is separate from the pass/fail result.
+
+## Test environment
+
+Ubuntu 22.04 LTS on Apple Silicon under UTM/QEMU, 4 vCPUs, 6 GiB RAM, GCC 11.4.0 and Linux `5.15.135-pondog`. The integration suite passed all ten iterations.

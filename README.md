@@ -1,8 +1,8 @@
 # Linux wait queues
 
-Four system calls for Linux 5.15.135 on ARM64. Threads can sleep on one of three queues, broadcast to everyone on a queue, and inspect queue counters and thread identity.
+A Linux 5.15.135 kernel extension for ARM64. Three independent wait queues let threads in different processes wait for the same broadcast. Four system calls expose waiting, wakeups, queue counters and thread identity.
 
-[Build guide](docs/build.md) · [Kernel source](kernel/wait_queue.c) · [Test results](docs/testing.md)
+[Build guide](docs/build.md) · [Kernel source](kernel/wait_queue.c) · [Experiments](docs/testing.md)
 
 ![A and B wait for the first Q1 broadcast. C waits for Q2. D joins Q1 after the first broadcast and waits through the Q2 broadcast until Q1 fires again.](docs/broadcast.svg)
 
@@ -25,6 +25,18 @@ PASS: 4 returns, 3 broadcasts
 
 On a stock Linux kernel, `make ids` runs the [thread ID example](examples/thread_ids.c) using only standard Linux calls. It needs GCC, Make and glibc 2.30 or later.
 
+## Reproduce the experiments
+
+The [integration suite](tests/verify.c) runs against the same kernel as the demo. Run one command at a time.
+
+```sh
+make test      # Run all five checks
+make stress    # Repeat the suite ten times
+make cpu       # Run the suite and sample CPU use for two seconds
+```
+
+On a four-vCPU VM, the spinning thread used **100.0%** of one CPU while the sleeping thread rounded to **0.0%** in [one sample](docs/testing.md#cpu-use). The test compares two threads over the same interval.
+
 ## System calls
 
 | No. | Call | Effect |
@@ -38,7 +50,3 @@ Calls 450–452 return zero on success. Call 453 returns one. The [shared header
 
 > [!WARNING]
 > Use this kernel only in an isolated VM. Call 453 exposes kernel virtual addresses. Other kernels may assign these numbers to unrelated operations.
-
-## Origins
-
-Built for [Linux Project 2](https://hackmd.io/@AvrilChen/rJ7ev36Rzl). The course supplied the record layouts, a reference implementation of the statistics call and a separate verifier. The demo runs independently of that verifier.
