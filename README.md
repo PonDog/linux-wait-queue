@@ -1,16 +1,19 @@
-# Linux Wait Queue Lab
+# Linux wait queues
 
-**Linux 5.15.135 · ARM64 · C · UTM** &nbsp; | &nbsp; [繁體中文](docs/zh-TW.md) · [Build the kernel](docs/build.md) · [Kernel code](kernel/wait_queue.c)
+Four system calls for Linux 5.15.135 on ARM64. Threads can sleep on one of three queues, broadcast to everyone on a queue, and inspect queue counters and thread identity.
 
-If two threads are waiting on queue 1 and a third arrives just after a broadcast, which of them should return?
+[Build guide](docs/build.md) · [Kernel source](kernel/wait_queue.c) · [Test results](docs/testing.md)
 
-This kernel extension gives each of three independent wait queues a sequence number. A waiter snapshots the number on entry. A broadcast increments it before waking the queue. The two original waiters can now return. The late arrival sees the new number and waits for the **next** broadcast.
+![A and B wait for the first Q1 broadcast. C waits for Q2. D joins Q1 after the first broadcast and waits through the Q2 broadcast until Q1 fires again.](docs/broadcast.svg)
 
-## Watch the queues change
+The first Q1 broadcast wakes A and B. D joins Q1 after that broadcast and records the new sequence number. The Q2 broadcast wakes C, but D keeps waiting until Q1’s sequence changes again.
 
-The [standalone test](tests/broadcast.c) starts two threads on Q1 and one on Q2, then introduces a fourth thread after the first broadcast. Captured on `5.15.135-pondog`:
+## Run the demo
 
-```text
+[Build and boot the patched kernel](docs/build.md) in an isolated ARM64 VM. Run the [broadcast test](tests/broadcast.c) from the project root with no other queue users.
+
+```console
+$ make -s demo
 Active waiters         Q1  Q2  Q3
 Three waiters          2   1   0
 Broadcast Q1           0   1   0
@@ -20,46 +23,22 @@ Second Q1 broadcast    0   0   0
 PASS: 4 returns, 3 broadcasts
 ```
 
-The fourth row is the key check. The late arrival is still waiting after Q2 wakes, even though Q1 has already received a broadcast.
+On a stock Linux kernel, `make ids` runs the [thread ID example](examples/thread_ids.c) using only standard Linux calls. It needs GCC, Make and glibc 2.30 or later.
 
-## Run it
+## System calls
 
-On a Linux machine with GCC, Make and glibc 2.30 or newer, `make ids` compares the process and thread IDs of a main thread and a worker. It works on a stock kernel.
-
-For the queue demo, first [build and boot the lab kernel](docs/build.md) in a dedicated VM. Run one test at a time because all processes share the three queues.
-
-```sh
-make demo
-```
-
-> **Lab VM only.** The course ABI exposes kernel virtual addresses through syscall 453. The demo avoids that call and checks the architecture and release before using 450–452. These numbers can refer to unrelated operations on other kernels. Do not deploy the patch on a shared or production host.
-
-## Results
-
-Ubuntu 22.04 LTS on Apple Silicon, UTM/QEMU, 4 vCPUs, 6 GiB RAM, GCC 11.4.0.
-
-| Check | Observed result |
-| --- | --- |
-| Course verifier | **PASS** across invalid inputs, isolation, thread identity, broadcast, late arrivals and multiple processes |
-| Repeated course suite | **10/10** passed |
-| Standalone queue demo | **10/10** passed |
-| CPU while waiting | Busy loop **99.9%** · sleeping waiter **0.0%** |
-
-The CPU figures are rounded thread CPU usage from a single ~2 s observation in the course verifier. A sleeping thread can consume CPU when it enters or resumes. The repeated runs check behavior under this workload and do not establish freedom from races.
-
-## Kernel interface
-
-| Number | Call | Contract |
+| No. | Call | Effect |
 | ---: | --- | --- |
-| 450 | `get_wait_queue_stats(&stats)` | Read global and per-queue counters. Values are sampled independently. |
-| 451 | `enter_wait_queue(q)` | Wait interruptibly for a sequence change on queue 1, 2 or 3. |
-| 452 | `clean_wait_queue(q)` | Advance the sequence even on an empty queue, then wake all waiters. |
-| 453 | `my_get_thread_kernel_info(&info)` | Compare per-thread TID, task and stack with shared TGID and PGD. |
+| 450 | `get_wait_queue_stats(&stats)` | Sample global and per-queue counters. |
+| 451 | `enter_wait_queue(q)` | Wait interruptibly for the sequence on queue 1, 2 or 3 to change. |
+| 452 | `clean_wait_queue(q)` | Advance the sequence, then wake every waiter on that queue. |
+| 453 | `my_get_thread_kernel_info(&info)` | Read the caller's TID, TGID and kernel pointers. |
 
-Calls 450–452 return zero on success. Call 453 returns one. A wakeup makes a thread runnable. The scheduler determines when it runs again.
+Calls 450–452 return zero on success. Call 453 returns one. The [shared header](kernel/my_queue_stats.h) defines both output records.
 
-[Implementation](kernel/wait_queue.c) · [ABI layout](kernel/my_queue_stats.h) · [Kbuild and syscall registration](patches/linux-5.15.135-arm64.patch) · [Thread ID example](examples/thread_ids.c)
+> [!WARNING]
+> Use this kernel only in an isolated VM. Call 453 exposes kernel virtual addresses. Other kernels may assign these numbers to unrelated operations.
 
-## Credits
+## Origins
 
-Based on [2026 Linux Project 2 — Wait Queues and Thread Identity](https://hackmd.io/@AvrilChen/rJ7ev36Rzl). The course supplied the ABI layout, the reference statistics helper adapted here and the official verifier. The standalone test is included so the broadcast example can run independently of the course materials. Raw verifier logs and the course verifier are excluded.
+Built for [Linux Project 2](https://hackmd.io/@AvrilChen/rJ7ev36Rzl). The course supplied the record layouts, a reference implementation of the statistics call and a separate verifier. The demo runs independently of that verifier.

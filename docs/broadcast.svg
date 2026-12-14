@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="304" viewBox="0 0 900 304" role="img" aria-labelledby="title desc">
+  <title id="title">Broadcasts on two independent wait queues</title>
+  <desc id="desc">Each line spans a wait. A and B wake on the first Q1 broadcast. C wakes on Q2. D joins after the first Q1 broadcast and wakes on the second.</desc>
+  <rect width="900" height="304" rx="14" fill="#101820"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#ecf3f9">
+    <g font-weight="bold">
+      <text x="32" y="40">Thread</text>
+      <g text-anchor="middle">
+        <text x="343" y="40" fill="#65e1cc">Q1 broadcast</text>
+        <text x="595" y="40" fill="#ffc36e">Q2 broadcast</text>
+        <text x="786" y="40" fill="#65e1cc">Q1 broadcast</text>
+      </g>
+    </g>
+    <path d="M32 58H868 M140 93H868 M140 137H868 M140 181H868 M140 225H868 M32 252H868" stroke="#2c3b47"/>
+    <g stroke-dasharray="4 5" stroke-width="1.5" opacity=".65">
+      <path d="M343 53V242 M786 53V242" stroke="#65e1cc"/>
+      <path d="M595 53V242" stroke="#ffc36e"/>
+    </g>
+    <g font-family="monospace" font-size="19">
+      <text x="34" y="99">A</text><text x="34" y="143">B</text>
+      <text x="34" y="187">C</text><text x="34" y="231">D</text>
+      <g fill="#65e1cc">
+        <text x="76" y="99">Q1</text><text x="76" y="143">Q1</text><text x="76" y="231">Q1</text>
+      </g>
+      <text x="76" y="187" fill="#ffc36e">Q2</text>
+    </g>
+    <g stroke-width="5" fill="#101820">
+      <g stroke="#65e1cc">
+        <path d="M165 93H343 M165 137H343 M443 225H786"/>
+        <circle cx="165" cy="93" r="6"/><circle cx="165" cy="137" r="6"/><circle cx="443" cy="225" r="6"/>
+      </g>
+      <path d="M165 181H595" stroke="#ffc36e"/>
+      <circle cx="165" cy="181" r="6" stroke="#ffc36e"/>
+    </g>
+    <g fill="#65e1cc">
+      <circle cx="343" cy="93" r="9"/><circle cx="343" cy="137" r="9"/><circle cx="786" cy="225" r="9"/>
+    </g>
+    <circle cx="595" cy="181" r="9" fill="#ffc36e"/>
+    <g fill="#bdcbd8" font-size="16">
+      <circle cx="41" cy="278" r="6" stroke="#bdcbd8" stroke-width="3" fill="none"/>
+      <text x="57" y="284">Enter queue</text>
+      <path d="M185 278H214" stroke="#bdcbd8" stroke-width="4"/>
+      <text x="225" y="284">Waiting</text>
+      <circle cx="322" cy="278" r="7"/>
+      <text x="338" y="284">Wakeup</text>
+      <text x="696" y="284">Event order</text>
+      <path d="M792 278H864 M856 271L864 278L856 285" stroke="#bdcbd8" stroke-width="2" fill="none"/>
+    </g>
+  </g>
+</svg>
