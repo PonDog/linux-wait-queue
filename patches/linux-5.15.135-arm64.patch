@@ -1,0 +1,38 @@
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -53,6 +53,7 @@
+ obj-y += livepatch/
+ obj-y += dma/
+ obj-y += entry/
++obj-y += mycall/
+ 
+ obj-$(CONFIG_KCMP) += kcmp.o
+ obj-$(CONFIG_FREEZER) += freezer.o
+--- a/include/uapi/asm-generic/unistd.h
++++ b/include/uapi/asm-generic/unistd.h
+@@ -880,8 +880,24 @@
+ #define __NR_process_mrelease 448
+ __SYSCALL(__NR_process_mrelease, sys_process_mrelease)
+ 
++/* ============================================================
++ * Linux Wait Queue Project - Custom System Calls
++ * ============================================================ */
++
++#define __NR_get_wait_queue_stats 450
++__SYSCALL(__NR_get_wait_queue_stats, sys_get_wait_queue_stats)
++
++#define __NR_enter_wait_queue 451
++__SYSCALL(__NR_enter_wait_queue, sys_enter_wait_queue)
++
++#define __NR_clean_wait_queue 452
++__SYSCALL(__NR_clean_wait_queue, sys_clean_wait_queue)
++
++#define __NR_my_get_thread_kernel_info 453
++__SYSCALL(__NR_my_get_thread_kernel_info, sys_my_get_thread_kernel_info)
++
+ #undef __NR_syscalls
+-#define __NR_syscalls 449
++#define __NR_syscalls 454
+ 
+ /*
+  * 32 bit systems traditionally used different
