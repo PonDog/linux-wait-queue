@@ -1,0 +1,13 @@
+/build/
+/course/
+/report/
+/linux-*/
+*.log
+*.o
+*.ko
+*.img
+*.qcow2
+*.pem
+.config
+.vscode/
+.DS_Store
